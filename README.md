@@ -9,7 +9,7 @@ Invite-only, JWT-authenticated, role-based Employee Management System built with
 
 ---
 
-## Interview Demo Flow (Step-by-Step UI Walkthrough)
+##  Demo Flow (Step-by-Step UI Walkthrough)
 
 1. **Start Local Servers**:
    - Run `npm run dev` in `backend/` (`http://localhost:5000`) and `npm run dev` in `frontend/` (`http://localhost:5173`), then open `http://localhost:5173`.
