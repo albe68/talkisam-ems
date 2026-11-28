@@ -2,6 +2,11 @@
 
 Invite-only, JWT-authenticated, role-based Employee Management System built with **React.js (Vite)**, **Node.js + Express.js**, and **MongoDB (Mongoose)**.
 
+- **Live Frontend (Vercel)**: https://talkisam-ems-frontend.vercel.app
+- **Live Backend API (Render)**: https://talkisam-ems-api.onrender.com/api
+- **Health Check**: https://talkisam-ems-api.onrender.com/api/health
+- **Repository**: https://github.com/albe68/talkisam-ems
+
 ---
 
 ## Interview Demo Flow (Step-by-Step UI Walkthrough)
@@ -96,40 +101,38 @@ npm run dev    # Starts Vite app on http://localhost:5173
 
 ## Deployment Guide (GitHub + MongoDB Atlas + Render + Vercel)
 
-1. **Push to GitHub**:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial Talkisam EMS"
-   git branch -M main
-   git remote add origin <your-github-repo-url>
-   git push -u origin main
-   ```
+1. **Repository (GitHub)**:
+   - Pushed to `https://github.com/albe68/talkisam-ems.git` (`main`).
+   - `.gitignore` excludes `node_modules/`, `.env`, `backend/.env`, `frontend/.env`, and `frontend/dist/`.
 
 2. **Database (MongoDB Atlas Free M0)**:
-   - Create a free M0 cluster on MongoDB Atlas, create a DB user, allow network access (`0.0.0.0/0` for Render), and copy the connection URI.
+   - Create a free M0 cluster, create a database user (URL-encode any special characters in the password), and allow **`0.0.0.0/0`** in **Network Access** so Render can connect.
+   - Example URI: `mongodb+srv://<db_user>:<url_encoded_password>@<cluster>.mongodb.net/talkisam?retryWrites=true&w=majority`
 
 3. **Backend (Render Free Web Service)**:
-   - Connect your GitHub repo on Render -> **New Web Service**.
+   - Connect `albe68/talkisam-ems` on Render (or use `render.yaml` Blueprint).
    - **Root Directory**: `backend`
    - **Build Command**: `npm install`
    - **Start Command**: `npm start`
-   - **Environment Variables**:
+   - **Health Check Path**: `/api/health`
+   - **Environment Variables** (enter values without surrounding quotes in Render UI):
      - `NODE_ENV=production`
      - `DB_URL=<your-mongodb-atlas-uri>`
-     - `JWT_ACCESS_SECRET=<random-64-char-secret>`
-     - `JWT_REFRESH_SECRET=<different-random-64-char-secret>`
+     - `JWT_ACCESS_SECRET=<random-64-char-hex>`
+     - `JWT_REFRESH_SECRET=<different-random-64-char-hex>`
      - `JWT_ACCESS_EXPIRES_IN=15m`
      - `JWT_REFRESH_EXPIRES_IN=7d`
-     - `CLIENT_URL=https://<your-vercel-app>.vercel.app`
-     - `SUPER_ADMIN_EMAIL=<your-admin-email>`
+     - `CLIENT_URL=https://talkisam-ems-frontend.vercel.app,http://localhost:5173`
+     - `INVITE_EXPIRES_HOURS=72`
+     - `AUTH_RATE_LIMIT_MAX=40`
+     - `SUPER_ADMIN_EMAIL=superadmin@company.com`
      - `SUPER_ADMIN_PASSWORD=<strong-admin-password>`
      - `SUPER_ADMIN_NAME=System Super Admin`
 
 4. **Frontend (Vercel Free Tier)**:
-   - Import the same GitHub repo in Vercel.
+   - Import `albe68/talkisam-ems` in Vercel.
    - **Root Directory**: `frontend`
-   - **Framework Preset**: `Vite`
+   - **Framework Preset**: `Vite` (`frontend/vercel.json` handles SPA routing rewrites)
    - **Environment Variable**:
-     - `VITE_API_URL=https://<your-render-service>.onrender.com/api`
-   - `frontend/vercel.json` is already configured for React Router SPA rewrites.
+     - `VITE_API_URL=https://talkisam-ems-api.onrender.com/api`
+   - Note: Vite bakes `VITE_API_URL` in at build time—if you change it in Vercel, trigger a **Redeploy**.
