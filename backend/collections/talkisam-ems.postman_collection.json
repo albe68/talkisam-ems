@@ -1,0 +1,410 @@
+{
+  "info": {
+    "name": "Talkisam EMS API (Scenario-Wise)",
+    "description": "Invite-only Role-Based Employee Management System API collection organized by end-to-end scenarios for Bruno import.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "superAdminEmail", "value": "superadmin@company.com" },
+    { "key": "superAdminPassword", "value": "SuperAdmin@123" },
+    { "key": "adminAccessToken", "value": "" },
+    { "key": "adminRefreshToken", "value": "" },
+    { "key": "employeeEmail", "value": "new.employee@company.com" },
+    { "key": "employeePassword", "value": "Employee@123" },
+    { "key": "employeeAccessToken", "value": "" },
+    { "key": "employeeRefreshToken", "value": "" },
+    { "key": "employeeId", "value": "" },
+    { "key": "inviteToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. System Health Check",
+      "description": "Verify API server and MongoDB connectivity.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Public health endpoint returning { ok: true, db: 'connected' }."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Uninvited User Blocked (Negative)",
+      "description": "Only employees invited by Super Admin can log in; uninvited emails receive 403 NOT_INVITED.",
+      "item": [
+        {
+          "name": "Login Uninvited Email (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"uninvited.user@example.com\",\n  \"password\": \"SomePass@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Expected 403: Access denied. Only employees invited by a Super Admin can log in."
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Super Admin Login & Homescreen",
+      "description": "Authenticate as seeded Super Admin, inspect /auth/me, and load Super Admin homescreen metrics.",
+      "item": [
+        {
+          "name": "Super Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{superAdminEmail}}\",\n  \"password\": \"{{superAdminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Returns accessToken, refreshToken, user (super_admin), and Admin profile. Copy accessToken into adminAccessToken."
+          }
+        },
+        {
+          "name": "Get Current Super Admin (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Super Admin Homescreen Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "dashboard"]
+            },
+            "description": "Returns totalEmployees, activeCount, invitedCount, suspendedCount, departments breakdown, and 5 recentEmployees."
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Super Admin Invite & Employee CRUD",
+      "description": "Invite employee without fullName, verify pending login error, resend invite, list, view single employee, edit, and delete.",
+      "item": [
+        {
+          "name": "Invite New Employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{employeeEmail}}\",\n  \"department\": \"Engineering\",\n  \"designation\": \"Backend Engineer\",\n  \"phone\": \"9876543210\",\n  \"dateOfJoining\": \"2026-11-28\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees"]
+            },
+            "description": "Creates User (INVITED), UserCredential (inviteTokenHash), and Employee. Copy employee.id to employeeId and token from inviteUrl to inviteToken."
+          }
+        },
+        {
+          "name": "Login Before Accepting Invite (Expect 403 INVITE_PENDING)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"{{employeePassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Expected 403 INVITE_PENDING until employee opens the invite link and sets their password."
+          }
+        },
+        {
+          "name": "Resend Employee Invite Link",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees/{{employeeId}}/resend-invite",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees", "{{employeeId}}", "resend-invite"]
+            },
+            "description": "Regenerates a fresh 72h invite token for an employee in INVITED status."
+          }
+        },
+        {
+          "name": "List All Employees (Search & Filter)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees?page=1&limit=10&search=&status=",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "search", "value": "" },
+                { "key": "status", "value": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Employee Details",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "Edit Employee Details / Status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Updated Employee Name\",\n  \"email\": \"{{employeeEmail}}\",\n  \"department\": \"Platform\",\n  \"designation\": \"Senior Backend Engineer\",\n  \"phone\": \"9876543211\",\n  \"dateOfJoining\": \"2026-11-28\",\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees", "{{employeeId}}"]
+            },
+            "description": "Updates Employee fields and syncs email/status on User. Setting status to SUSPENDED revokes all active refresh tokens."
+          }
+        },
+        {
+          "name": "Delete Employee (Cascade)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees", "{{employeeId}}"]
+            },
+            "description": "Cascade-deletes Employee, UserCredential, RefreshToken sessions, and User."
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Employee Invite Activation & Self-Service Portal",
+      "description": "Invited employee accepts invite token, logs in, completes profile with fullName, and updates password.",
+      "item": [
+        {
+          "name": "Accept Invite & Set Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"{{employeePassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/accept-invite",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "accept-invite"]
+            },
+            "description": "Sets passwordHash in user_credentials, marks User ACTIVE, and returns employee accessToken & refreshToken."
+          }
+        },
+        {
+          "name": "Employee Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"{{employeePassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Logs in activated employee. Copy accessToken to employeeAccessToken and refreshToken to employeeRefreshToken."
+          }
+        },
+        {
+          "name": "Get Employee Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{employeeAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/employee/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["employee", "profile"]
+            }
+          }
+        },
+        {
+          "name": "Complete / Edit Employee Profile (Full Name & Phone)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{employeeAccessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Albert Paulus\",\n  \"phone\": \"9876543299\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/employee/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["employee", "profile"]
+            }
+          }
+        },
+        {
+          "name": "Change Employee Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{employeeAccessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{employeePassword}}\",\n  \"newPassword\": \"NewEmployee@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/change-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "change-password"]
+            },
+            "description": "Updates passwordHash, revokes prior refresh tokens, and returns fresh accessToken & refreshToken."
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Role-Based Access Control (Negative)",
+      "description": "Verify employees cannot access Super Admin endpoints.",
+      "item": [
+        {
+          "name": "Employee Access Admin Dashboard (Expect 403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{employeeAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "dashboard"]
+            }
+          }
+        },
+        {
+          "name": "Employee Access Admin Employees List (Expect 403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{employeeAccessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees"]
+            }
+          }
+        },
+        {
+          "name": "Employee Invite Another Employee (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{employeeAccessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"unauthorized.invite@company.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/employees",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "employees"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Refresh Token Rotation & Logout",
+      "description": "Rotate refresh token, detect replay reuse, and revoke session on logout.",
+      "item": [
+        {
+          "name": "Rotate Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{employeeRefreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refresh"]
+            },
+            "description": "Revokes old refresh token in refresh_tokens and issues a new { accessToken, refreshToken } pair. Replaying the old token triggers 401 TOKEN_REUSE_DETECTED."
+          }
+        },
+        {
+          "name": "Logout & Revoke Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{employeeRefreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
