@@ -9,32 +9,61 @@ Invite-only, JWT-authenticated, role-based Employee Management System built with
 
 ---
 
-##  Demo Flow (Step-by-Step UI Walkthrough)
+## UI Verification Flow (Scenario-by-Scenario Guide)
 
-1. **Start Local Servers**:
-   - Run `npm run dev` in `backend/` (`http://localhost:5000`) and `npm run dev` in `frontend/` (`http://localhost:5173`), then open `http://localhost:5173`.
-2. **Demonstrate Uninvited Login Rejection**:
-   - On `/login`, enter an uninvited email (e.g. `stranger@gmail.com`) and any password → click **Sign In** → shows: *"Access denied. Only employees invited by a Super Admin can log in."*
-3. **Sign In as Super Admin**:
-   - Enter `superadmin@company.com` / `SuperAdmin@123` (click the eye icon to demonstrate **Show / Hide Password**) → click **Sign In** → lands on the **Super Admin Homescreen** (`/admin`).
-4. **Tour the Super Admin Homescreen**:
-   - Highlight the 4 KPI cards (**Total Employees**, **Active Employees**, **Pending Invites**, **Suspended**), the **Departments** breakdown, and the **Recently Invited / Added Employees** table.
-5. **Invite a New Employee (Invite-Only Onboarding)**:
-   - Click **Invite Employee** (or **Employees → + Add / Invite Employee**).
-   - Enter **Work Email**, **Department**, **Designation**, **10-digit Phone**, and **Date of Joining** (Super Admin does not set `Full Name` or password) → click **Create & Invite**.
-   - Show the **`INVITED`** status badge, **Pending Invites** increment, and the **Shareable One-Time Invite Link** banner with **Copy** (plus the **Invite Link** button on any `INVITED` row).
-6. **Demonstrate Pending-Activation Block**:
-   - Copy the invite link, open `/login` in an Incognito window, and try signing in with the newly invited email before activation → shows: *"Your invitation is pending activation. Please open your invite link to set a password."*
-7. **Employee Accepts Invite & Completes Profile**:
-   - Open the `/accept-invite?token=...` link in the Incognito window → enter password (min 8 chars) and confirm (using **Show / Hide Password**) → click **Activate & Continue**.
-   - Lands on **Employee Portal** (`/employee`) with the incomplete-profile prompt → fill in **Full Name** + **10-digit Phone** → click **Save Profile** → header and sidebar update immediately, and demonstrate **Change Password**.
-8. **Demonstrate Role-Based Isolation**:
-   - In the Employee Incognito window, change the browser URL to `http://localhost:5173/admin` → `ProtectedRoute` redirects immediately back to `/employee` (and backend `/api/admin/*` blocks employee tokens with `403`).
-9. **Super Admin Detail View, Edit, Suspend & Delete**:
-   - Back in the Super Admin window, refresh **Homescreen** (`/admin`) → **Active Employees** updates and the employee's completed **Full Name** appears.
-   - Click anywhere on an employee row (from **Homescreen** or **Employees**) → opens **Employee Details** (`/admin/employees/:id`).
-   - Click **Edit** → change **Account Status** to **`SUSPENDED`** → save → **Homescreen** shows **Suspended: 1**, all active `refresh_tokens` for that employee are revoked, and employee login is blocked with `403 ACCOUNT_SUSPENDED` until restored to `ACTIVE`.
-   - Click **Delete** → cascade-deletes the employee across `employees`, `user_credentials`, `refresh_tokens`, and `users`.
+Open the live frontend at **https://talkisam-ems-frontend.vercel.app** (or `http://localhost:5173` locally).
+> **Note**: Render's free tier sleeps after 15 minutes of inactivity, so the first request may take ~30–50 seconds to wake up.
+> **Seeded Super Admin**: `superadmin@company.com` / `SuperAdmin@123`
+
+### Scenario 1: Uninvited User Cannot Log In
+- **Steps**: Open `/login` → enter any uninvited email (e.g. `stranger@gmail.com`) and any password → click **Sign In**.
+- **Expected UI**: Red error banner appears: *"Access denied. Only employees invited by a Super Admin can log in."*
+
+### Scenario 2: Email Validation & Show / Hide Password
+- **Steps**: On `/login`, type an invalid email (e.g. `test@invalid`) → click **Sign In**; click the **eye icon** inside the password field.
+- **Expected UI**: Inline validation error blocks invalid email submission; password toggles between hidden and visible text.
+
+### Scenario 3: Super Admin Login & Homescreen Overview
+- **Steps**: Enter `superadmin@company.com` and `SuperAdmin@123` → click **Sign In**.
+- **Expected UI**: Redirects to `/admin` (**Super Admin Homescreen**) showing 4 KPI cards (**Total Employees**, **Active Employees**, **Pending Invites**, **Suspended**), **Departments** counts, and **Recently Invited / Added Employees**.
+
+### Scenario 4: Invite a New Employee (With 10-Digit Phone Validation)
+- **Steps**: Click **Invite Employee** (or **Employees → + Add / Invite Employee**) → enter **Work Email**, **Department**, **Designation**, **Phone** (10 digits), and **Date of Joining** → click **Create & Invite**. *(Super Admin does not set `Full Name` or a password.)*
+- **Expected UI**:
+  - Entering fewer/more than 10 digits or an invalid email shows an inline error **inside the modal**.
+  - On success, the employee is added with status **`INVITED`** (`Profile pending`), **Pending Invites** increases, and a **Shareable One-Time Invite Link** banner with **Copy** appears at the top.
+  - Clicking **Invite Link** on any `INVITED` row regenerates a fresh 72-hour invite link anytime.
+
+### Scenario 5: Invited Employee Blocked Before Accepting Invite
+- **Steps**: Copy the invite link first, open `/login` in an **Incognito / Private window**, and try signing in with the newly invited employee's email.
+- **Expected UI**: Blocked with: *"Your invitation is pending activation. Please open your invite link to set a password."*
+
+### Scenario 6: Employee Accepts Invite & Completes Profile
+- **Steps**:
+  1. Paste the copied `/accept-invite?token=...` link in the Incognito window.
+  2. Enter a password (min 8 chars) and **Confirm Password** (test **Show / Hide Password**) → click **Activate & Continue**.
+  3. On `/employee`, fill in **Full Name** and 10-digit **Phone** → click **Save Profile**.
+- **Expected UI**: Account switches from `INVITED` → `ACTIVE`, opens **Employee Portal** (`/employee`) with an incomplete-profile prompt, and saving updates the welcome header and sidebar with the employee's name immediately.
+
+### Scenario 7: Employee Password Change & Re-Login
+- **Steps**: On `/employee`, enter **Current Password** and **New Password** (min 8 chars) → click **Update Password** → click **Sign out** → sign in again at `/login` with the new password.
+- **Expected UI**: Password updates cleanly and future logins succeed with the new password.
+
+### Scenario 8: Role-Based Access Control (Employee Blocked from Admin Portal)
+- **Steps**: While logged in as an Employee, manually change the URL to `/admin` or `/admin/employees`.
+- **Expected UI**: Immediately redirects back to `/employee` (and backend `/api/admin/*` routes reject employee tokens with `403`).
+
+### Scenario 9: View Single Employee Details & Edit Employee (Super Admin)
+- **Steps**: Return to the Super Admin window, refresh `/admin` or `/admin/employees`, click anywhere on an employee row → inspect details → click **Edit** → update Department/Designation → click **Save Changes**.
+- **Expected UI**: Clicking any cell of a row (on **Homescreen** or **Employees**) opens `/admin/employees/:id` showing the employee's completed **Full Name**, contact info, and login timestamps.
+
+### Scenario 10: Suspend & Re-Activate Employee
+- **Steps**: On an `ACTIVE` employee, click **Edit** → change **Account Status** to **`SUSPENDED`** → save → check **Homescreen** (`/admin`) → try logging in as that employee in Incognito → edit status back to **`ACTIVE`**.
+- **Expected UI**: **Homescreen** shows **Suspended: 1**, active sessions are revoked, suspended login shows *"Your account has been suspended. Please contact a Super Admin."*, and switching back to **`ACTIVE`** restores login access.
+
+### Scenario 11: Search, Filter & Cascade Delete Employee
+- **Steps**: On `/admin/employees`, test the search input (name, email, code, department) and status dropdown (`ACTIVE`, `INVITED`, `SUSPENDED`) → click the red **Delete** button (on the row or detail page) → click **Delete Permanently**.
+- **Expected UI**: Employee is removed from the directory and cascade-deleted across `employees`, `user_credentials`, `refresh_tokens`, and `users`.
 
 ---
 
